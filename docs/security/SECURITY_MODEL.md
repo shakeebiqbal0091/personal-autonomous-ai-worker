@@ -140,7 +140,14 @@ Audit events cover state transitions, policy decisions, grants and policy change
 - The Worker's database role can append audit events but not update or delete them.
 - Values are redacted before writing. Prompts and tool output are referenced and size-limited rather than copied into logs.
 - Audit records are local. They support accountability and diagnosis but are not tamper-proof against a PC administrator.
-- Retention needs an owner decision (OQ-09).
+- Audit events are kept for **two years** and task history for **one year** (AD-21); see [Architecture §7](../architecture/SYSTEM_ARCHITECTURE.md#retention).
+- Expired audit events are removed only by a separate maintenance role that the Worker's normal database role cannot use. Each removal is itself audited.
+
+### Database and backups
+
+- PostgreSQL accepts loopback connections only and requires authentication (AD-22).
+- Daily backups on another drive contain personal task data, so they need access restrictions at least as strict as the database. Tasks can never read or write the backup location.
+- Backups can outlive the retention periods. Their own retention and encryption are open (OQ-14).
 
 ## 10. Owner controls
 

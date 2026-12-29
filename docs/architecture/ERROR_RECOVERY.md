@@ -22,19 +22,39 @@ This document is the canonical source for retry, recovery, missed-task and dupli
 
 ## 3. Retry policy
 
-Retries use exponential backoff with random jitter, honour `Retry-After`, and count towards the task's limits. Values are proposals (OQ-08).
+The approved maximum is **three automatic retries** (AD-20). The first try is not a retry.
 
-| Operation | Attempts in total | Backoff | When exhausted |
-|---|---|---|---|
-| Calendar sync | Unlimited | 5 seconds, up to 5 minutes | Continue at the maximum interval; show degraded health |
-| Model call, transient error | 5 | 2 seconds, up to 60 seconds | Configured fallback model, if any; otherwise see §5 |
-| Model output fails validation | 3 | None; include the validation error | Treat as a planning or step failure |
-| Read-only tool call | 3 | 2 seconds, up to 30 seconds | Step fails; replan within frozen capabilities |
-| Idempotent write | 3 | 2 seconds, up to 30 seconds | Reconcile, then fail the step |
-| Non-idempotent write | 1 | — | Reconcile |
-| Database connection | Unlimited | 1 second, up to 30 seconds | Start no work while unavailable |
+| Term | Meaning | Maximum |
+|---|---|---|
+| **Operation attempt** | One try of a single operation, such as one model call or tool call | 4: the first attempt plus 3 retries |
+| **Retry** | An automatic repeat of the same operation after its first attempt | 3 per operation (LIM-16) |
+| **Resumption** | An automatic restart of a task's planning or execution after an interruption or service outage | 3 per task (LIM-12) |
+| **Repair round** | New work to correct a deliverable that failed verification | 2 per task (LIM-06) |
 
-Authentication and permission errors are not retried, except for one token refresh. After repeated failures of the same service, a circuit breaker pauses calls to it and probes periodically.
+Counting rules:
+
+- Counts are stored durably. A restart, resumption or replanning does not reset the retry count of the same operation.
+- One exception applies to model calls and read-only operations: when a resumption follows the confirmed recovery of a failed service, calls to that service count as new operations. LIM-12 bounds how often this can happen. Writes never receive a new count.
+- Automatic retries inside client libraries and tools are disabled or counted, so that retries do not multiply.
+- Retries use exponential backoff with random jitter, honour `Retry-After`, and count towards the task's limits.
+- An owner re-run is not automatic and starts a new generation.
+- Scheduled calendar polls and database reconnection probes are not retries: they repeat no task work or external action.
+
+The table sets the limit for each operation. None may exceed LIM-16.
+
+| Operation | Maximum retries | Total attempts | Backoff | When exhausted |
+|---|---|---|---|---|
+| Calendar sync, per scheduled poll | 3 | 4 | 5 seconds, up to 60 seconds | Show degraded health; wait for a later poll, at intervals increasing to 5 minutes |
+| Model call, transient error | 3 | 4 | 2 seconds, up to 60 seconds | See §5 |
+| Model output fails validation | 2 | 3 | None; include the validation error | Treat as a planning or step failure |
+| Read-only tool call | 2 | 3 | 2 seconds, up to 30 seconds | Step fails; replan within frozen capabilities |
+| Idempotent write | 2 | 3 | 2 seconds, up to 30 seconds | Reconcile, then fail the step |
+| Non-idempotent write | 0; 1 only if reconciliation proves the action did not happen | 1; at most 2 | None | `Blocked` if the outcome is unknown; otherwise fail the step |
+| Database operation | 3 | 4 | 1 second, up to 30 seconds | Stop work; probe for reconnection and start nothing until it succeeds |
+
+**An uncertain write is always reconciled before any retry**, including an idempotent one.
+
+Authentication and permission errors are not retried, except once after a token refresh. After repeated failures of the same service, a circuit breaker pauses calls to it and probes periodically.
 
 ## 4. Internet and API failures
 
@@ -42,14 +62,14 @@ Authentication and permission errors are not retried, except for one token refre
 - **Offline during a task:** retry within policy. If exhausted, commit progress, end the attempt and return the task to `Queued`, until LIM-12 or the deadline is reached.
 - **Google Calendar unavailable:** tasks already stored may run, subject to the freshness rule in [Calendar Contract §8](CALENDAR_CONTRACT.md#8-updates-and-cancellations).
 - **Google authorization revoked or expired:** stop sync and request reconnection. No new task starts once the freshness rule fails.
-- **Rate limits:** honour the service's delay instead of consuming all attempts quickly.
+- **Rate limits:** honour the service's delay instead of consuming all retries quickly.
 
 ## 5. AI model failures
 
 | Failure | Handling |
 |---|---|
-| Provider outage | Backoff, then a configured fallback. During planning, the task remains `Validated` until the missed-task rules exclude it. During execution, follow the offline rule in §4. |
-| Invalid structured output | Retry with the validation error, then fail that step |
+| Provider outage | Retry within §3; if a fallback model is configured, the last permitted retry uses it. During planning, the task then waits in `Validated` until the service recovers; each new start counts towards LIM-12, and the missed-task rules still apply. During execution, follow the offline rule in §4. |
+| Invalid structured output | Retry with the validation error as set out in §3, then fail that step |
 | Refusal | Do not try to circumvent it; mark the step failed and report the reason |
 | Context too large | Summarize recorded results and continue; originals remain stored |
 | No progress or repeated identical actions | Stop the loop and move to `Verifying` or `Failed` |
@@ -92,7 +112,7 @@ flowchart TD
 
 **Automatic startup** after a Windows restart depends on the startup choice (OQ-03). A task that starts at logon does not run while the PC waits at the sign-in screen, and Windows Update may restart the PC unattended.
 
-**PostgreSQL recovery:** restoring an older backup can lose records of completed actions. After any restore, the Worker starts paused, and all tasks after the backup time require owner review.
+**PostgreSQL recovery:** backups are made daily to another drive (AD-22), so a restore can lose up to a day of records, or more if backups were failing. Lost records may include completed actions. After any restore, the Worker starts paused, and all tasks after the backup time require owner review.
 
 ## 7. Missed tasks
 
@@ -144,8 +164,8 @@ Every tool is registered with one of these recovery types:
 | Type | Example | If uncertain |
 |---|---|---|
 | Read-only | Search, read a file | Repeat |
-| Idempotent | Write a file to a task-specific path | Repeat with the same key or path |
-| Reconcilable | Create a resource that can be looked up | Look it up, then decide |
+| Idempotent | Write a file to a task-specific path | Check the result first; if it did not happen, repeat only with the same key or path, within the retry limit. If still unknown, `Blocked` |
+| Reconcilable | Create a resource that can be looked up | Look it up; repeat only if it did not happen, otherwise record success. If still unknown, `Blocked` |
 | Irreconcilable | Operation with no lookup and no idempotency key | Do not repeat; `Blocked` for the owner |
 
 ### Limit of the guarantee

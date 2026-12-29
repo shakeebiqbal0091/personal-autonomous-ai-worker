@@ -10,7 +10,7 @@ This document is the canonical source for task statuses, legal transitions, veri
 | **Task** | One occurrence in one generation; the unit that has a status |
 | **Generation** | A counter that increases when an occurrence is legitimately run again |
 | **Revision** | An immutable snapshot of the event's material content |
-| **Attempt** | One period of leased execution; a task may have several after interruptions |
+| **Attempt** | One period of leased *task* execution; a task may have several after interruptions. This differs from an *operation attempt*, defined in [Recovery §3](ERROR_RECOVERY.md#3-retry-policy) |
 | **Action** | One tool operation recorded in the action ledger |
 
 ## 2. Statuses
@@ -73,7 +73,7 @@ For legibility, the diagram omits the repeated transitions into `Blocked`, `Skip
 | Detected | Cancelled | Event cancelled, or owner cancels |
 | Validated | Planned | Plan is valid and authorized |
 | Validated | Blocked | Policy denies a necessary action, or instructions are too ambiguous to act on safely |
-| Validated | Failed | Planning retries exhausted |
+| Validated | Failed | Planning retries (LIM-16) or resumptions (LIM-12) exhausted |
 | Validated | Skipped | Missed-task or deadline rule excludes it |
 | Validated | Cancelled | Event cancelled, or owner cancels |
 | Validated | Detected | Material event update |
@@ -85,7 +85,7 @@ For legibility, the diagram omits the repeated transitions into `Blocked`, `Skip
 | Queued | Running | Lease acquired |
 | Queued | Blocked | Authorization no longer valid |
 | Queued | Skipped | Missed-task or deadline rule excludes it, and no attempt was started |
-| Queued | Verifying | Deadline passed or resume limit reached after an earlier attempt |
+| Queued | Verifying | Deadline passed or LIM-12 reached after an earlier attempt |
 | Queued | Cancelled | Event cancelled, or owner cancels |
 | Queued | Detected | Material event update, and no attempt was started |
 | Running | Verifying | Steps finished, or execution must end but deliverables may exist |
@@ -172,24 +172,25 @@ A **safe step** is a point where no action is in flight and progress has been co
 
 ## 8. Execution limits
 
-These defaults are proposals awaiting owner confirmation (OQ-07, OQ-08). Task content may request a lower limit but can never raise one.
+These are conservative initial values approved under AD-20, to be measured in M7. Two are still open: LIM-05 (OQ-05) and LIM-07 (OQ-07). All are owner-configurable. Task content may request a lower limit but can never raise one.
 
-| ID | Limit | Proposed default |
+| ID | Limit | Initial value |
 |---|---|---|
 | LIM-01 | Tasks running concurrently | 1 |
-| LIM-02 | Active runtime per task, across attempts | 60 minutes |
+| LIM-02 | Task execution timeout: active runtime per task, across attempts | 60 minutes |
 | LIM-03 | Steps per plan | 25 |
 | LIM-04 | Tool actions per task | 100 |
 | LIM-05 | Model spending per task and per day | No default; the owner must set both before M4 is accepted |
 | LIM-06 | Verification repair rounds | 2 |
-| LIM-07 | Catch-up window for missed tasks | 24 hours |
+| LIM-07 | Catch-up window for missed tasks | 24 hours, proposed |
 | LIM-08 | Time in `Blocked` before expiry | 7 days |
 | LIM-09 | Occurrence look-ahead | 14 days |
 | LIM-10 | Calendar poll interval | 60 seconds |
 | LIM-11 | Lease duration and renewal interval | 120 seconds, renewed every 30 seconds |
-| LIM-12 | Resumptions of an interrupted task | 3 |
+| LIM-12 | Automatic resumptions per task after an interruption or service outage | 3, so at most 4 attempts from these causes |
 | LIM-13 | Instruction length after normalization | 8,000 characters |
 | LIM-14 | Planning lead time | 15 minutes |
 | LIM-15 | Lateness before a task counts as missed | 10 minutes |
+| LIM-16 | Automatic retries per operation, after its first attempt | 3, so at most 4 operation attempts |
 
-Reaching LIM-02 to LIM-05 ends execution and moves the task to `Verifying` if deliverables may exist, otherwise to `Failed`. A plan that exceeds a limit before execution begins is rejected and replanned. Pauses and owner-resolved blocks do not count towards LIM-12.
+Reaching LIM-02 to LIM-05 ends execution and moves the task to `Verifying` if deliverables may exist, otherwise to `Failed`. A plan that exceeds a limit before execution begins is rejected and replanned. Pauses and owner-resolved blocks do not count towards LIM-12. [Recovery §3](ERROR_RECOVERY.md#3-retry-policy) defines how LIM-06, LIM-12 and LIM-16 differ.

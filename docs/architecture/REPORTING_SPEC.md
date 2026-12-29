@@ -21,6 +21,8 @@ Reports let the owner judge an outcome without trusting the Worker's opinion of 
 
 Reports are saved as Markdown for reading, with a JSON version for processing. File names include the date, task ID, generation and status. A previous report is never overwritten; a regenerated one is saved as a new version.
 
+Reports and daily summaries are part of task history and are kept for **one year**; audit events are kept for **two years** (AD-21). The exact rules are in [Architecture §7](SYSTEM_ARCHITECTURE.md#retention). Deliverables are not deleted when their report expires.
+
 ## 3. Common content
 
 Every full report contains:
@@ -29,12 +31,12 @@ Every full report contains:
 |---|---|
 | Header | Title, status, task ID, generation, report time |
 | Assignment | Event reference, instruction revision, scheduled time, priority |
-| Timing | Actual start, end, active duration, number of attempts; late start if applicable |
+| Timing | Actual start, end, active duration, number of execution attempts; late start if applicable |
 | Understanding | Interpreted goal and assumptions |
 | Criteria | Each success criterion, whether owner-specified or inferred, its result and verification method |
 | Deliverables | Path or link, size and content hash |
 | Actions | Side-effecting actions and outcomes, with uncertain ones highlighted |
-| Problems | Errors, retries, fallbacks, denied actions |
+| Problems | Errors, fallbacks, denied actions, and retries counted separately from total operation attempts |
 | Usage | Models used, tokens and estimated cost |
 | Evidence | References described in §5 |
 
@@ -82,7 +84,7 @@ Every full report contains:
 | Covers export formats | Owner | Not passed | Missing for application 3 |
 
 **Not finished:** Export formats for application 3. Its documentation returned
-HTTP 503 on 3 attempts. Evidence: action 14.
+HTTP 503 on all 3 attempts (first attempt plus 2 retries). Evidence: action 14.
 ```
 
 ## 5. Evidence requirements
@@ -115,7 +117,7 @@ It contains:
 2. Count and list of tasks by outcome, linked to their reports.
 3. Missed and skipped tasks with reasons.
 4. Tasks due in the next 24 hours.
-5. Known downtime, calendar sync problems and pauses.
+5. Known downtime, calendar sync problems, failed or overdue database backups, and pauses.
 6. Usage and estimated cost against the limits.
 
 Days without tasks still produce a short summary, which confirms that the Worker was operating.

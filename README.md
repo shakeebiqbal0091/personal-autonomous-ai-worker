@@ -1,6 +1,6 @@
 # Personal Autonomous AI Worker
 
-> **Status:** M0 (Project Foundation) documentation is ready for owner review. There is no application code yet, and M1 is not authorized.
+> **Status:** M0 (Project Foundation) was signed off by the owner on 2026-12-29. There is no application code yet. M1 has not started and needs separate owner permission.
 
 ## Mission
 
@@ -71,16 +71,16 @@ Three rules shape the design:
 | [Error Recovery](docs/architecture/ERROR_RECOVERY.md) | Retries, restarts, missed tasks and duplicate prevention |
 | [Reporting Specification](docs/architecture/REPORTING_SPEC.md) | Reports, evidence, summaries and dashboard |
 | [Security Model](docs/security/SECURITY_MODEL.md) | Permissions, credentials, isolation and owner controls |
-| [Decisions](docs/decisions/DECISIONS.md) | Approved decisions, recommendations and open questions |
+| [Decisions](docs/decisions/DECISIONS.md) | Approved decisions and open questions |
 | [Roadmap](docs/milestones/ROADMAP.md) | Milestones, traceability and M0 checklist |
 
-For an owner review, start with [Decisions](docs/decisions/DECISIONS.md).
+For decision status and open questions, see [Decisions](docs/decisions/DECISIONS.md).
 
 ## Development roadmap
 
 | Milestone | Focus | Status |
 |---|---|---|
-| M0 | Project foundation | Awaiting owner review |
+| M0 | Project foundation | Signed off 2026-12-29 |
 | M1 | Core and persistence | Not started |
 | M2 | Calendar intake | Not started |
 | M3 | Durable scheduling | Not started |
@@ -89,4 +89,4 @@ For an owner review, start with [Decisions](docs/decisions/DECISIONS.md).
 | M6 | Reports, dashboard and memory | Not started |
 | M7 | Hardening and release | Not started |
 
-The M1–M7 content is proposed and requires owner approval.
+The M1–M7 content is approved (RD-12). Each milestone still needs owner permission to start.

@@ -1,6 +1,6 @@
 # Calendar Contract
 
-This document defines how Google Calendar events become Worker tasks. The calendar name is approved; the field syntax and defaults are proposals for owner review.
+This document defines how Google Calendar events become Worker tasks. It was approved with the M0 sign-off, except for the missed-task and all-day defaults, which remain open (OQ-07).
 
 ## 1. Calendar
 

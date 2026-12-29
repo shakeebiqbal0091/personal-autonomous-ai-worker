@@ -1,7 +1,7 @@
 # System Architecture
 
 This document is the canonical source for requirements, engineering principles, components and component boundaries.
-Items marked **AD-xx** are approved by the owner. Items marked **RD-xx** are recommendations and **OQ-xx** are open questions; both await owner review. All three are recorded in [DECISIONS.md](../decisions/DECISIONS.md).
+Items marked **AD-xx** and **RD-xx** are approved by the owner; RD items began as recommendations. Items marked **OQ-xx** are open questions. All three are recorded in [DECISIONS.md](../decisions/DECISIONS.md).
 
 ## 1. Context
 
@@ -33,7 +33,7 @@ It is a **modular monolith** (AD-14): one codebase and one main process, divided
 
 ## 3. Non-functional requirements
 
-Numeric targets are proposals (OQ-08) to be confirmed by the owner and measured in M7.
+Numeric targets are accepted as initial values (AD-20) and will be measured in M7.
 
 | ID | Category | Requirement |
 |---|---|---|
@@ -217,6 +217,24 @@ These are logical records, not a database schema. Schema design belongs to M1.
 
 LangGraph checkpoints are stored separately and used only to resume the reasoning workflow. If a checkpoint and the records above disagree, **the records above win** (RD-02). LangGraph restarts an interrupted node from its beginning, so checkpoints alone cannot prevent repeated side effects; see [LangGraph fault tolerance](https://docs.langchain.com/oss/python/langgraph/fault-tolerance).
 
+### Hosting and backup
+
+PostgreSQL runs as a native Windows service on the same PC, accepts connections on the loopback interface only, and is backed up daily to another drive (AD-22). A failed or overdue backup is shown as a health problem on the dashboard. Backup location, count and encryption are open (OQ-14).
+
+### Retention
+
+These periods are approved (AD-21). This table is the canonical statement of them.
+
+| Data | Kept for | Measured from |
+|---|---|---|
+| Task history: tasks, revisions, plans, attempts, steps, action ledger, verification results, checkpoints, reports and daily summaries | One year | Terminal status of the task, or date of the summary |
+| Audit events | Two years | Time of the event |
+
+- Tasks without a terminal status are never removed by retention.
+- Deliverables are the owner's files and are not deleted by retention; only their records expire.
+- Memory follows its own expiry rules in §8.
+- After a task record expires, a calendar event that started more than one year ago is ignored, so it cannot be detected again as new work.
+
 ## 8. Memory
 
 Memory (FR-15) holds facts that improve later tasks: owner preferences, useful sources, known tool behaviour and references to past results.
@@ -234,17 +252,18 @@ Memory (FR-15) holds facts that improve later tasks: owner preferences, useful s
 | AI model provider | Both | Output untrusted | Output is validated and policy-checked; only necessary data is sent (OQ-05) |
 | MCP servers | Both | Descriptions and results untrusted | Explicit allowlist; pinned versions; per-tool policy tier |
 | Web content | Inbound | Untrusted | Read-only fetch; private and loopback addresses blocked |
+| PostgreSQL | Local | Trusted store; stored task content stays untrusted | Native service, loopback only, separate least-privilege roles |
 | File system | Both | Contents untrusted | Authorized directories only |
 | Dashboard | Local | Owner only | Loopback, authentication, protection against cross-site requests |
 
 ## 10. Operating mode
 
-The approved mode is **Scheduled + Continuous** (AD-04), interpreted here as follows (OQ-06):
+The approved mode is **Scheduled + Continuous** (AD-04), defined as follows (AD-19):
 
 - **Scheduled:** a task becomes eligible at its event's start time.
-- **Continuous:** the Worker keeps running in the background, repeatedly syncing the calendar and working through eligible tasks.
+- **Continuous:** the Worker keeps monitoring Google Calendar in the background and processes the tasks assigned there.
 
-Continuous does not mean inventing tasks. All work originates from a calendar assignment or an owner re-run.
+The Worker never invents tasks. All work originates from a calendar assignment or an owner re-run.
 
 A Windows PC that is asleep, shut down or offline cannot execute tasks. Those periods are handled as missed tasks, not hidden. Removing this limitation requires the future cloud option (AD-16).
 

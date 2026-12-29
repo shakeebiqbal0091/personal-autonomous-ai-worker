@@ -1,6 +1,6 @@
 # Technology Stack
 
-Technology choices below are approved unless marked as a recommendation. Decision status is recorded in [DECISIONS.md](../decisions/DECISIONS.md). Exact versions will be pinned in M1; nothing is installed in M0.
+Technology choices below are approved unless linked to an open question (OQ). Decision status is recorded in [DECISIONS.md](../decisions/DECISIONS.md). Exact versions will be pinned in M1; nothing is installed in M0.
 
 ## 1. Selection
 
@@ -38,7 +38,13 @@ There is a known conflict to settle at the start of M1:
 - Psycopg's asynchronous mode is [not compatible with Windows' default `ProactorEventLoop`](https://psycopg.org/psycopg3/docs/advanced/async.html).
 - Python's `SelectorEventLoop` on Windows [does not support subprocesses](https://docs.python.org/3/library/asyncio-platforms.html), which local MCP servers and scripts need.
 
-**Recommendation (RD-03):** keep the default Proactor loop, and use synchronous database access from worker threads, including LangGraph's synchronous PostgreSQL checkpointer. Validate this with a small compatibility test before other M1 work depends on it. The alternatives are an asynchronous driver that supports the Proactor loop, or a separate process for subprocess work.
+**Approved approach (RD-03), subject to M1 validation:** keep the default Proactor loop, and use synchronous database access from worker threads, including LangGraph's synchronous PostgreSQL checkpointer. Validate this with a small compatibility test before other M1 work depends on it. The alternatives are an asynchronous driver that supports the Proactor loop, or a separate process for subprocess work.
+
+This validation is a required M1 acceptance criterion.
+
+### Hosting
+
+The hosting decision is approved (AD-22): a native Windows service, loopback-only access and daily backups to another drive. A container was the main alternative; it would add a virtualization layer that must also start and be maintained unattended. Backup details are open (OQ-14).
 
 ## 4. AI model configuration
 
@@ -56,10 +62,10 @@ Configurable does not mean interchangeable. Changing models requires re-running 
 
 | Need | Recommendation | Tracked as |
 |---|---|---|
-| OAuth token and API key storage | Windows Credential Manager | RD-11 |
+| OAuth token and API key storage | Windows Credential Manager | RD-11, approved |
 | Script isolation | Windows Sandbox or a dedicated virtual machine, after a prototype | OQ-04 |
 | Background startup | Decide between logon task and Windows service | OQ-03 |
-| PostgreSQL hosting and backup | Native Windows service with scheduled backups | OQ-11 |
+| Backup drive, count and encryption | 30 daily backups on an encrypted drive | OQ-14 |
 | Database migrations | Select in M1; must support reviewed, versioned migrations | M1 design |
 | Dashboard rendering | Server-rendered pages rather than a separate front-end application | M6 design |
 

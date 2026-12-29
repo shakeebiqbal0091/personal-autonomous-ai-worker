@@ -1,6 +1,6 @@
 # Roadmap
 
-The brief requires M0 through M7 but does not define M1–M7. Their content below is a **proposal** (RD-12). Every milestone needs explicit owner permission to start and owner sign-off to finish.
+The brief requires M0 through M7 but does not define M1–M7. Their content below was proposed during M0 and approved by the owner (RD-12). Every milestone needs explicit owner permission to start and owner sign-off to finish.
 
 ## 1. Overview
 
@@ -19,7 +19,7 @@ The order is deliberate: durable state and duplicate prevention exist before any
 
 | Milestone | Status |
 |---|---|
-| M0 | Documentation complete; **owner review and approval pending** |
+| M0 | **Signed off by the owner on 2026-12-29** |
 | M1–M7 | Not started; not authorized |
 
 ## 2. Milestones
@@ -34,17 +34,23 @@ The order is deliberate: durable state and duplicate prevention exist before any
 ### M1 — Core and Persistence
 
 **Objective:** build a tested foundation for durable task state, with no external integrations.
-**Dependencies:** M0 approval; OQ-06, OQ-08, OQ-09 (retention) and OQ-11.
+**Dependencies:** M0 sign-off; OQ-14.
+**Decisions applied:** AD-19 (continuous operation), AD-20 (limits), AD-21 (retention), AD-22 (PostgreSQL hosting).
 
 **Deliverables**
 
 - Project structure, locked dependencies, tests and secret scanning.
-- Compatibility check for PostgreSQL and subprocesses on Windows (RD-03).
-- Configuration, migrations and core records.
+- Compatibility validation for PostgreSQL and subprocesses on Windows (RD-03), completed before dependent work.
+- Native PostgreSQL service with loopback-only access and daily backups to another drive.
+- Configuration, migrations, core records and retention rules.
 - Task state machine, append-only audit events and structured logging.
 
 **Acceptance criteria**
 
+- PostgreSQL access and subprocesses are shown to work together in one Worker process on Windows; otherwise the owner approves an alternative to RD-03.
+- PostgreSQL cannot be reached from another device.
+- A scheduled backup appears on another drive and restores successfully into a test database.
+- Retention removes only task history older than one year and audit events older than two years.
 - All legal transitions succeed and all others are rejected, tested against the lifecycle table.
 - A status change and its audit event cannot be committed separately.
 - The application database role cannot alter existing audit events.
@@ -173,7 +179,7 @@ The order is deliberate: durable state and duplicate prevention exist before any
 
 - A 14-day unattended trial with no false completion, unexplained task loss or known duplicate external action.
 - Tests cover network loss, model outage, process kill, Windows restart, sleep and database restart.
-- Performance targets are measured against NFR-11 to NFR-13.
+- Performance targets are measured against NFR-11 to NFR-13, and the initial limits and retry values (AD-20) are reviewed using measured results.
 - A backup is restored successfully, and the Worker starts paused.
 - No unresolved critical or high-severity security finding.
 
@@ -207,7 +213,7 @@ All non-functional requirements are confirmed in M7.
 
 ## 4. M0 acceptance checklist
 
-A checked item means the documentation exists and has been reviewed for consistency. It does not mean owner approval.
+A checked item means the documentation exists and has been reviewed for consistency. Owner sign-off is recorded separately in the last item.
 
 - [x] Project mission is documented — [README](../../README.md#mission)
 - [x] Requirements have stable IDs — [Architecture §2–3](../architecture/SYSTEM_ARCHITECTURE.md#2-functional-requirements)
@@ -224,4 +230,4 @@ A checked item means the documentation exists and has been reviewed for consiste
 - [x] M1–M7 roadmap is documented — [§2 above](#2-milestones)
 - [x] Documents are internally consistent — checked for links, IDs, statuses and transitions
 - [x] No secrets are present — repository files scanned
-- [ ] **Owner review and approval — pending**
+- [x] **Owner sign-off — given on 2026-12-29**, recorded in [Decisions §3](../decisions/DECISIONS.md#3-m0-sign-off-and-interpretations)
